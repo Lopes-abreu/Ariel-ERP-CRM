@@ -1,0 +1,24 @@
+{
+  "name": "chatbot-painel-web",
+  "version": "1.0.0",
+  "description": "Sistema completo de chatbot WhatsApp para loja: cadastro, planos via Mercado Pago, vinculação Evolution API, gerenciamento de estoque, catálogo de produtos, cálculo de frete e resposta por IA.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js"
+  },
+  "dependencies": {
+    "axios": "^1.22.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "dotenv": "^16.3.1",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "express-validator": "^7.0.1",
+    "jsonwebtoken": "^9.0.2",
+    "mercadopago": "^3.7.0",
+    "multer": "^2.5.0",
+    "nedb": "^1.8.0",
+    "sql.js": "^1.10.0"
+  }
+}
