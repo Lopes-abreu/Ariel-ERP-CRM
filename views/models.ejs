@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modelo de IA | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/dashboard" class="btn btn-outline btn-sm">Painel</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    </div>
+  </nav>
+
+  <section class="page">
+    <header class="page-header">
+      <h1>Modelo de IA</h1>
+    </header>
+
+    <div class="card" style="max-width: 700px;">
+      <h2 style="margin-bottom: 16px;">Escolha o modelo que responderá seus clientes</h2>
+      <p style="color: var(--muted); margin-bottom: 24px;">Selecione um bot e defina o provedor e modelo de IA. A chave de API é armazenada no banco de dados da sua conta.</p>
+
+      <div class="form-group">
+        <label>Selecionar bot</label>
+        <select id="botSelect">
+          <option value="">Carregando bots...</option>
+        </select>
+      </div>
+
+      <div id="modelForm" style="display:none;">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Provedor</label>
+            <select id="providerSelect"></select>
+          </div>
+          <div class="form-group">
+            <label>Modelo</label>
+            <select id="modelSelect">
+              <option value="">Escolha um modelo</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Chave de API</label>
+          <input type="password" id="apiKeyInput" placeholder="sk-...">
+          <div class="form-hint">Deixe em branco para manter a chave já salva (ou use Ollama local sem chave).</div>
+        </div>
+        <div class="form-check">
+          <input type="checkbox" id="activeCheck" checked>
+          <label for="activeCheck">Bot ativo (responde aos clientes)</label>
+        </div>
+        <button type="button" id="saveModelBtn" class="btn btn-primary btn-full">Salvar modelo</button>
+      </div>
+      <div id="modelMsg" class="msg error"></div>
+    </div>
+
+    <div class="card mt info-card" style="max-width: 700px;">
+      <h3 style="margin-bottom: 10px;">Sobre os provedores</h3>
+      <ul style="margin-bottom: 16px;">
+        <li><strong>OpenAI:</strong> GPT-3.5, GPT-4. Requer chave da OpenAI.</li>
+        <li><strong>Anthropic (Claude):</strong> Claude 3 Haiku/Sonnet. Requer chave da Anthropic.</li>
+        <li><strong>Ollama (local):</strong> Modelos rodando em sua própria máquina (ex: llama3). Sem necessidade de chave externa.</li>
+      </ul>
+      <p class="form-hint">Dica: conecte o webhook do seu bot (Evolution API) para que as mensagens dos clientes sejam encaminhadas para este painel e respondidas pelo modelo escolhido.</p>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+
+  <script>
+let bots=[]; let providers=[];
+async function load(){
+  const [bRes,pRes]=await Promise.all([
+    fetch('/api/bots').then(r=>r.json()),
+    fetch('/api/models/providers').then(r=>r.json())
+  ]);
+  bots=bRes.bots||[]; providers=pRes.providers||[];
+  const sel=document.getElementById('botSelect');
+  sel.innerHTML='<option value="">Selecione um bot</option>'+bots.map(b=>`<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+  const pSel=document.getElementById('providerSelect');
+  pSel.innerHTML=providers.map(p=>`<option value="${p.name}">${p.display_name} (padrão: ${p.default_model})</option>`).join('');
+  sel.addEventListener('change',loadBotModel);
+  document.getElementById('providerSelect').addEventListener('change',updateModelOptions);
+  document.getElementById('saveModelBtn').addEventListener('click',saveModel);
+}
+function loadBotModel(){
+  const form=document.getElementById('modelForm'); const bid=document.getElementById('botSelect').value; const bot=bots.find(b=>b.id==bid);
+  if(!bot){ form.style.display='none'; return; }
+  form.style.display='block';
+  document.getElementById('providerSelect').value=bot.model_provider||'openai';
+  document.getElementById('activeCheck').checked=bot.is_active===1;
+  updateModelOptions();
+  const mSel=document.getElementById('modelSelect');
+  if(bot.model_name){ const exists=Array.from(mSel.options).some(o=>o.value===bot.model_name); if(exists)mSel.value=bot.model_name; }
+}
+async function updateModelOptions(){
+  const pName=document.getElementById('providerSelect').value; const prov=providers.find(p=>p.name===pName);
+  const mSel=document.getElementById('modelSelect');
+  mSel.innerHTML=prov?[`<option value="${prov.default_model}" selected>${prov.default_model} (padrão)</option>`]:['<option value="">Nenhum modelo</option>'];
+}
+async function saveModel(){
+  const bid=document.getElementById('botSelect').value; if(!bid)return alert('Selecione um bot');
+  const msg=document.getElementById('modelMsg');
+  const res=await fetch(`/api/models/${bid}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:document.getElementById('providerSelect').value,model:document.getElementById('modelSelect').value,api_key:document.getElementById('apiKeyInput').value||undefined})});
+  const data=await res.json();
+  if(res.ok){ msg.textContent='Modelo salvo com sucesso!'; msg.className='msg success'; msg.style.display='block'; setTimeout(()=>{msg.style.display='none';},3000); }
+  else { msg.textContent=data.error||'Erro ao salvar'; msg.className='msg error'; msg.style.display='block'; }
+}
+function escapeHtml(t){return t?String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])):'';}
+load();
+</script>
+
+</body>
+</html>

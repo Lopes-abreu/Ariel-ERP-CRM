@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estoque e Produtos | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/dashboard" class="btn btn-outline btn-sm">Painel</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    </div>
+  </nav>
+
+  <section class="page">
+    <header class="page-header">
+      <h1>Estoque e Catálogo de Produtos</h1>
+    </header>
+
+    <div class="card" style="max-width: 700px;">
+      <h2 style="margin-bottom: 20px;">Cadastrar produto</h2>
+      <form id="createProductForm" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Nome do produto</label>
+          <input type="text" name="name" placeholder="Ex: Hamburguer Artesanal" required>
+        </div>
+        <div class="form-group">
+          <label>Descrição</label>
+          <textarea name="description" rows="2" placeholder="Descreva o produto..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Preço (R$)</label>
+            <input type="number" name="price" step="0.01" min="0" placeholder="0,00" required>
+          </div>
+          <div class="form-group">
+            <label>Quantidade em estoque</label>
+            <input type="number" name="stock" min="0" placeholder="0" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Categoria</label>
+          <input type="text" name="category" placeholder="Ex: Lanches, Bebidas">
+        </div>
+        <div class="form-group">
+          <label>Imagem do produto (usada pelo bot no catálogo)</label>
+          <input type="file" name="image" accept="image/*">
+          <div class="image-preview" id="preview" style="display:none;"><img id="previewImg" src="" alt="Pré-visualização"></div>
+        </div>
+        <div class="form-check">
+          <input type="checkbox" name="is_active" id="isActive" checked>
+          <label for="isActive">Produto ativo (visível no cardápio do bot)</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Cadastrar produto</button>
+      </form>
+      <div id="createMsg" class="msg error"></div>
+    </div>
+
+    <div class="card mt">
+      <h2 style="margin-bottom: 16px;">Seus produtos</h2>
+      <div id="productsList">Carregando...</div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+
+  <script>
+const imageInput=document.querySelector('input[name="image"]');
+const preview=document.getElementById('preview');
+const previewImg=document.getElementById('previewImg');
+imageInput.addEventListener('change',()=>{
+  const file=imageInput.files[0];
+  if(file){ previewImg.src=URL.createObjectURL(file); preview.style.display='block'; }
+});
+
+async function loadProducts(){
+  const res=await fetch('/api/products');
+  const data=await res.json();
+  const list=document.getElementById('productsList');
+  if(!data.products||data.products.length===0){ list.innerHTML='<p class="empty">Nenhum produto cadastrado ainda.</p>'; return; }
+  list.innerHTML=data.products.map(p=>`
+    <div class="item-card">
+      <div style="display:flex;align-items:center;gap:16px;">
+        ${p.image_url?`<img src="${p.image_url}" style="width:56px;height:56px;border-radius:8px;object-fit:cover;border:1px solid var(--border)">`:'<div style="width:56px;height:56px;border-radius:8px;background:var(--bg);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:0.75rem">Sem foto</div>'}
+        <div class="item-info">
+          <strong>${escapeHtml(p.name)}</strong>
+          <p>R$ ${Number(p.price||0).toFixed(2)} &middot; Estoque: ${p.stock} &middot; ${p.category||'Sem categoria'}</p>
+          <small>${p.is_active? 'Ativo no cardápio': 'Inativo'} &middot; ${escapeHtml(p.description||'')}</small>
+        </div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-outline btn-sm" onclick="editProduct(${p.id})">Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})">Excluir</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(t){return t?String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])):'';}
+
+async function editProduct(id){
+  const p=(await (await fetch(`/api/products/${id}`)).json()).product;
+  const name=prompt('Nome do produto:',p.name); if(name===null)return;
+  const desc=prompt('Descrição:',p.description||''); if(desc===null)return;
+  const price=prompt('Preço (R$):',p.price); if(price===null)return;
+  const stock=prompt('Estoque:',p.stock); if(stock===null)return;
+  const category=prompt('Categoria:',p.category||''); if(category===null)return;
+  const active=confirm('Produto ativo? (OK = ativo, Cancelar = inativo)');
+  const res=await fetch(`/api/products/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,description:desc,price,stock:parseInt(stock),category,is_active:active})});
+  if(res.ok) loadProducts(); else alert('Erro ao atualizar produto');
+}
+async function deleteProduct(id){ if(!confirm('Excluir este produto?'))return; const res=await fetch(`/api/products/${id}`,{method:'DELETE'}); if(res.ok) loadProducts(); else alert('Erro ao excluir'); }
+
+document.getElementById('createProductForm').addEventListener('submit',async(e)=>{
+  e.preventDefault(); const form=e.target; const msg=document.getElementById('createMsg');
+  const formData=new FormData();
+  formData.append('name',form.name.value);
+  formData.append('description',form.description.value);
+  formData.append('price',form.price.value);
+  formData.append('stock',form.stock.value);
+  formData.append('category',form.category.value);
+  formData.append('is_active',form.is_active.checked?'1':'0');
+  const file=form.image.files[0]; if(file) formData.append('image',file);
+  const res=await fetch('/api/products',{method:'POST',body:formData});
+  const data=await res.json();
+  if(res.ok){ form.reset(); preview.style.display='none'; loadProducts(); }
+  else { msg.textContent=data.error||'Erro ao cadastrar produto'; msg.style.display='block'; }
+});
+loadProducts();
+</script>
+
+</body>
+</html>

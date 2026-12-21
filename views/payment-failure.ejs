@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pagamento falhou | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/plans" class="btn btn-outline btn-sm">Voltar aos planos</a>
+      <% if (user) { %><a href="/logout" class="btn btn-outline btn-sm">Sair</a><span class="nav-user"><%= user.name %></span><% } %>
+    </div>
+  </nav>
+
+  <section class="page" style="max-width: 500px; margin: 60px auto;">
+    <div class="card" style="text-align:center;">
+      <div style="font-size: 48px; margin-bottom: 16px;">❌</div>
+      <h1 style="margin-bottom: 12px; color: var(--danger);">Pagamento não aprovado</h1>
+      <p style="color: var(--muted); margin-bottom: 24px;">Não foi possível confirmar o pagamento. Tente novamente ou escolha outro método.</p>
+      <a href="/plans" class="btn btn-primary btn-full">Tentar novamente</a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+</body>
+</html>

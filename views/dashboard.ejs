@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/plans">Planos</a>
+      <a href="/bots">Meu Bot</a>
+      <% if (user.plan === 'top' && user.plan_status === 'active') { %>
+        <a href="/products">Estoque</a>
+        <a href="/models">IA</a>
+      <% } %>
+      <a href="/orders">Pedidos</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    </div>
+  </nav>
+
+  <section class="dashboard">
+    <div class="dashboard-header">
+      <h1>Painel de Controle</h1>
+      <p>Bem-vindo, <%= user.name %>. Gerencie sua loja, bot e atendimento WhatsApp.</p>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="stat-card">
+        <h3>Seu plano</h3>
+        <div class="stat-number">
+          <span class="badge <%= user.plan_status === 'active' ? 'badge-active' : 'badge-inactive' %>">
+            <%= user.plan === 'top' ? 'Plano Top' : user.plan === 'initial' ? 'Plano Inicial' : 'Grátis' %>
+          </span>
+        </div>
+        <p style="margin-top:8px; color: var(--muted); font-size: 0.85rem;">
+          <%= user.plan_status === 'active' ? 'Ativo' : 'Inativo' %>
+        </p>
+      </div>
+
+      <div class="stat-card">
+        <h3>Status do bot</h3>
+        <div id="botStatus" class="stat-number stat-waiting">-</div>
+        <p style="margin-top:8px; color: var(--muted); font-size: 0.85rem;">Vincule seu WhatsApp</p>
+      </div>
+
+      <div class="stat-card">
+        <h3>Produtos no estoque</h3>
+        <div id="productCount" class="stat-number">-</div>
+        <p style="margin-top:8px; color: var(--muted); font-size: 0.85rem;">Itens cadastrados</p>
+      </div>
+
+      <div class="stat-card">
+        <h3>Pedidos pendentes</h3>
+        <div id="orderCount" class="stat-number">-</div>
+        <p style="margin-top:8px; color: var(--muted); font-size: 0.85rem;">A confirmar</p>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <h3>Começar agora</h3>
+      <p>Configure seu bot, escolha o plano e gerencie o atendimento da sua loja.</p>
+      <div class="actions">
+        <% if (user.plan_status !== 'active') { %>
+          <a href="/plans" class="btn btn-primary">Escolher um plano</a>
+        <% } else { %>
+          <a href="/bots" class="btn btn-primary">Configurar bot WhatsApp</a>
+          <% if (user.plan === 'top' && user.plan_status === 'active') { %>
+            <a href="/products" class="btn btn-outline">Cadastrar produtos</a>
+            <a href="/models" class="btn btn-outline">Escolher modelo IA</a>
+          <% } %>
+        <% } %>
+        <a href="/orders" class="btn btn-outline">Ver pedidos</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+
+  <script>
+async function loadStats() {
+  try {
+    const [botsRes, productsRes, ordersRes] = await Promise.all([
+      fetch('/api/bots').then(r => r.json()),
+      fetch('/api/products').then(r => r.json()),
+      fetch('/api/orders').then(r => r.json()),
+    ]);
+
+    const bots = botsRes.bots || [];
+    const products = productsRes.products || [];
+    const orders = ordersRes.orders || [];
+
+    document.getElementById('botStatus').textContent = bots.length > 0 ? (bots[0].is_active ? 'Ativo' : 'Inativo') : 'Não configurado';
+    document.getElementById('botStatus').className = 'stat-number ' + (bots.length > 0 && bots[0].is_active ? 'stat-active' : 'stat-waiting');
+    document.getElementById('productCount').textContent = products.length;
+    document.getElementById('orderCount').textContent = orders.filter(o => o.status === 'pending').length;
+  } catch (e) { console.error(e); }
+}
+loadStats();
+</script>
+
+</body>
+</html>

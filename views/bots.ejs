@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Bot | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/dashboard" class="btn btn-outline btn-sm">Painel</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    </div>
+  </nav>
+
+  <section class="page">
+    <header class="page-header">
+      <h1>Meu Bot WhatsApp</h1>
+    </header>
+
+    <div class="card" style="max-width: 700px;">
+      <h2 style="margin-bottom: 20px;">Vincular chatbot à sua conta</h2>
+      <form id="createBotForm">
+        <div class="form-group">
+          <label>Nome do bot (ex: Atendimento Loja X)</label>
+          <input type="text" name="name" placeholder="Atendimento Loja X" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Instância WhatsApp (Evolution API)</label>
+            <input type="text" name="whatsapp_instance" placeholder="minha-loja">
+          </div>
+          <div class="form-group">
+            <label>Webhook URL</label>
+            <input type="url" name="webhook_url" placeholder="https://seu-servidor.com/webhook">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Mensagem de boas-vindas</label>
+          <input type="text" name="welcome_message" value="Olá! Como posso ajudar você hoje?">
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Criar bot</button>
+      </form>
+      <div id="createMsg" class="msg error"></div>
+    </div>
+
+    <div class="card mt" style="max-width: 700px;">
+      <h2 style="margin-bottom: 16px;">Bot vinculado</h2>
+      <div id="botsList">Carregando...</div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+
+  <script>
+async function loadBots() {
+  const res = await fetch('/api/bots');
+  const data = await res.json();
+  const list = document.getElementById('botsList');
+  if (!data.bots || data.bots.length === 0) {
+    list.innerHTML = '<p class="empty">Nenhum bot vinculado ainda. Crie um acima.</p>';
+    return;
+  }
+  list.innerHTML = data.bots.map(b => `
+    <div class="item-card">
+      <div class="item-info">
+        <strong>${escapeHtml(b.name)}</strong>
+        <p>Instância: ${escapeHtml(b.whatsapp_instance || '—')} &middot; Webhook: ${escapeHtml(b.webhook_url || '—')}</p>
+        <small>Boas-vindas: ${escapeHtml(b.welcome_message || '—')} &middot; Modelo: ${b.model_provider || '—'} / ${b.model_name || '—'} &middot; ${b.is_active ? 'Ativo' : 'Inativo'}</small>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-outline btn-sm" onclick="editBot(${b.id})">Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBot(${b.id})">Excluir</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(t){return t?String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])):'';}
+
+async function editBot(id){
+  const bot=(await (await fetch(`/api/bots/${id}`)).json()).bot;
+  const name=prompt('Novo nome do bot:',bot.name); if(name===null)return;
+  const inst=prompt('Instância WhatsApp:',bot.whatsapp_instance||''); if(inst===null)return;
+  const webhook=prompt('Webhook URL:',bot.webhook_url||''); if(webhook===null)return;
+  const welcome=prompt('Mensagem de boas-vindas:',bot.welcome_message||''); if(welcome===null)return;
+  const res=await fetch(`/api/bots/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,whatsapp_instance:inst,webhook_url:webhook,welcome_message:welcome})});
+  if(res.ok) loadBots(); else alert('Erro ao atualizar bot');
+}
+async function deleteBot(id){ if(!confirm('Excluir este bot?'))return; const res=await fetch(`/api/bots/${id}`,{method:'DELETE'}); if(res.ok)loadBots(); else alert('Erro ao excluir'); }
+
+document.getElementById('createBotForm').addEventListener('submit',async(e)=>{
+  e.preventDefault(); const form=e.target; const msg=document.getElementById('createMsg');
+  const res=await fetch('/api/bots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.name.value,whatsapp_instance:form.whatsapp_instance.value,webhook_url:form.webhook_url.value,welcome_message:form.welcome_message.value})});
+  const data=await res.json();
+  if(res.ok){ form.reset(); loadBots(); } else { msg.textContent=data.error||'Erro ao criar bot'; msg.style.display='block'; }
+});
+loadBots();
+</script>
+
+</body>
+</html>

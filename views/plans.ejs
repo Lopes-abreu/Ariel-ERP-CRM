@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planos | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/dashboard" class="btn btn-outline btn-sm">Painel</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    </div>
+  </nav>
+
+  <section class="page">
+    <header class="page-header">
+      <h1>Escolha seu plano</h1>
+    </header>
+
+    <div style="max-width: 900px; margin: 0 auto;">
+      <div class="card plan-card">
+        <div class="plan-name">Plano Inicial</div>
+        <div class="plan-price">R$ 39,99<span> / mensal</span></div>
+        <ul>
+          <li>1 bot simples vinculado ao WhatsApp</li>
+          <li>Menu fixo com opções numeradas</li>
+          <li>Mensagem de boas-vindas personalizada</li>
+          <li>Sem uso de IA</li>
+        </ul>
+        <button class="btn btn-primary btn-full btn-large" onclick="choosePlan('initial')">Assinar Plano Inicial</button>
+      </div>
+
+      <div class="card plan-card featured" style="margin-top: 16px;">
+        <div style="position:absolute;top:-12px;right:16px;background:var(--primary);color:#fff;font-size:0.75rem;padding:4px 10px;border-radius:20px;">Mais popular</div>
+        <div class="plan-name">Plano Top</div>
+        <div class="plan-price">R$ 69,99<span> / mensal</span></div>
+        <ul>
+          <li>1 bot com nome personalizado</li>
+          <li>Respostas por API de IA (OpenAI, Claude ou Ollama)</li>
+          <li>Cardápio com produtos, valores e estoque</li>
+          <li>Consulta de disponibilidade de produtos</li>
+          <li>Cálculo de frete por CEP</li>
+          <li>Gerenciamento completo de estoque no site</li>
+        </ul>
+        <button class="btn btn-primary btn-full btn-large" onclick="choosePlan('top')">Assinar Plano Top</button>
+      </div>
+    </div>
+
+    <div id="planMsg" class="msg error" style="max-width: 700px; margin: 24px auto 0;"></div>
+  </section>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+
+  <script>
+async function choosePlan(plan){
+  const msg=document.getElementById('planMsg');
+  msg.style.display='none';
+  try{
+    const res=await fetch('/api/payments/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan})});
+    const data=await res.json();
+    if(res.ok && data.init_point){ window.location.href=data.init_point; }
+    else { msg.textContent=data.error||'Erro ao criar pagamento'; msg.className='msg error'; msg.style.display='block'; }
+  }catch(e){ msg.textContent='Erro ao criar pagamento'; msg.className='msg error'; msg.style.display='block'; }
+}
+</script>
+
+</body>
+</html>
