@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar conta | Chatbot Loja</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+    <div class="nav-links">
+      <a href="/" class="btn btn-outline btn-sm">Início</a>
+      <a href="/login" class="btn btn-primary btn-sm">Entrar</a>
+    </div>
+  </nav>
+
+  <section class="auth-page">
+    <div class="auth-card">
+      <h2>Criar sua conta</h2>
+      <form id="registerForm">
+        <div class="form-group">
+          <label>Nome completo</label>
+          <input type="text" name="name" placeholder="João Silva" required>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" placeholder="seu@email.com" required>
+        </div>
+        <div class="form-group">
+          <label>Senha</label>
+          <input type="password" name="password" placeholder="••••••••" required>
+        </div>
+        <div class="form-hint">A senha deve ter no mínimo 6 caracteres.</div>
+        <button type="submit" class="btn btn-primary btn-full btn-large">Criar conta</button>
+        <p class="auth-footer">Já tem conta? <a href="/login">Entrar</a></p>
+      </form>
+      <div id="msg" class="msg error"></div>
+    </div>
+  </section>
+
+  <script>
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const msg = document.getElementById('msg');
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: form.name.value,
+      email: form.email.value,
+      password: form.password.value
+    })
+  });
+  const data = await res.json();
+  if (res.ok) { window.location.href = data.redirect || '/dashboard'; }
+  else { msg.textContent = data.error || 'Erro ao criar conta'; msg.style.display = 'block'; }
+});
+</script>
+
+  <footer class="footer">
+    <p>Chatbot de atendimento para loja &mdash; WhatsApp &middot; Painel do proprietário</p>
+  </footer>
+</body>
+</html>
