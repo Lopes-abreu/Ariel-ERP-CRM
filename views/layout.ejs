@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <%- include('./partials/head', { title }) %>
+</head>
+<body>
+  <%- include('./partials/nav', { user }) %>
+
+  <main class="container">
+    <%- content %>
+  </main>
+
+  <%- include('./partials/footer') %>
+</body>
+</html>

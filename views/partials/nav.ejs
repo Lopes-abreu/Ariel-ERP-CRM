@@ -1,0 +1,21 @@
+<nav class="navbar">
+  <div class="nav-brand"><a href="/">🤖 Chatbot Loja</a></div>
+  <div class="nav-links">
+    <% if (user) { %>
+      <a href="/dashboard">Painel</a>
+      <a href="/plans">Planos</a>
+      <a href="/bots">Meu Bot</a>
+      <% if (user.plan === 'top' && user.plan_status === 'active') { %>
+        <a href="/products">Estoque</a>
+        <a href="/models">IA</a>
+      <% } %>
+      <a href="/orders">Pedidos</a>
+      <a href="/logout" class="btn btn-outline btn-sm">Sair</a>
+      <span class="nav-user"><%= user.name %></span>
+    <% } else { %>
+      <a href="/" class="btn btn-outline btn-sm">Início</a>
+      <a href="/login" class="btn btn-primary btn-sm">Entrar</a>
+      <a href="/register" class="btn btn-outline btn-sm">Criar conta</a>
+    <% } %>
+  </div>
+</nav>
