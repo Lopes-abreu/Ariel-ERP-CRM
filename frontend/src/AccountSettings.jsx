@@ -3,10 +3,24 @@ import { apiFetch } from './api';
 
 const field = 'w-full rounded-lg border border-[#D8E2E0] bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#4AA3A1]';
 
+function formatWhatsapp(value) {
+  const digits = value.replace(/\D/g, '').slice(0, 15);
+  if (!digits) return '';
+  const hasCountryCode = digits.startsWith('55') && digits.length > 11;
+  const local = hasCountryCode ? digits.slice(2) : digits;
+  if (local.length > 11) return '+' + digits;
+  const area = local.slice(0, 2);
+  const number = local.slice(2);
+  const split = number.length > 8 ? 5 : 4;
+  const formatted = area.length < 2 ? area : '(' + area + ') ' + number.slice(0, split)
+    + (number.length > split ? '-' + number.slice(split) : '');
+  return (hasCountryCode ? '+55 ' : '') + formatted;
+}
+
 export default function AccountSettings({ user, onSaved }) {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [whatsapp, setWhatsapp] = useState(user.whatsapp || '');
+  const [whatsapp, setWhatsapp] = useState(() => formatWhatsapp(user.whatsapp || ''));
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -33,7 +47,7 @@ export default function AccountSettings({ user, onSaved }) {
       onSaved(data.user);
       setName(data.user.name);
       setEmail(data.user.email);
-      setWhatsapp(data.user.whatsapp);
+      setWhatsapp(formatWhatsapp(data.user.whatsapp));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmation('');
@@ -53,7 +67,7 @@ export default function AccountSettings({ user, onSaved }) {
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1 text-sm">Nome<input className={field} required maxLength={120} value={name} onChange={e => setName(e.target.value)} autoComplete="name" /></label>
           <label className="space-y-1 text-sm">E-mail<input className={field} type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></label>
-          <label className="space-y-1 text-sm">WhatsApp com DDD<input className={field} type="tel" placeholder="+55 (31) 99999-9999" value={whatsapp} onChange={e => setWhatsapp(e.target.value)} autoComplete="tel" /></label>
+          <label className="space-y-1 text-sm">WhatsApp com DDD<input className={field} type="tel" inputMode="tel" placeholder="(31) 99999-9999" value={whatsapp} onChange={e => setWhatsapp(formatWhatsapp(e.target.value))} autoComplete="tel" /></label>
         </div>
         <div className="space-y-4 border-t border-[#D8E2E0] pt-5">
           <h3 className="font-semibold">Alterar senha</h3>
