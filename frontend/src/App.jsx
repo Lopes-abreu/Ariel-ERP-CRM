@@ -305,7 +305,7 @@ function PlansTab({ user, onPlanUpdated }) {
                   <h3 className="text-lg font-bold">{p.name}</h3>
                   {p.highlight && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#5DC1B9] text-[#173C3B] font-bold">
-                      IA NVIDIA
+                      IA integrada
                     </span>
                   )}
                 </div>

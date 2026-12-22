@@ -312,20 +312,20 @@ async fn list_plans() -> Json<Value> {
             "id": "free",
             "name": "Gratuito",
             "price": 0.0,
-            "features": ["1 Bot básico", "Catálogo até 10 produtos", "Sem IA NVIDIA"]
+            "features": ["1 Bot básico", "Catálogo até 10 produtos", "Sem IA Integrada"]
         },
         {
             "id": "pro",
             "name": "Pro",
             "price": 49.90,
-            "features": ["Até 3 Bots", "Produtos ilimitados", "Cálculo de frete", "Sem IA NVIDIA"]
+            "features": ["Até 3 Bots", "Produtos ilimitados", "Cálculo de frete", "Sem IA Integrada"]
         },
         {
             "id": "top",
             "name": "Top",
             "price": 99.90,
             "highlight": true,
-            "features": ["Bots ilimitados", "Produtos ilimitados", "IA NVIDIA (NIM) liberada", "Suporte prioritário"]
+            "features": ["Bots ilimitados", "Produtos ilimitados", "IA integrada", "Suporte prioritário"]
         }
     ]))
 }

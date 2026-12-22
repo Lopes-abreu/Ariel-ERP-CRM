@@ -8,7 +8,6 @@ const empty = { name: '', welcome_message: 'Olá! Como posso ajudar você?', ins
 
 export default function BotSettings() {
   const [bots, setBots] = useState([]);
-  const [config, setConfig] = useState(null);
   const [form, setForm] = useState(null);
   const [editing, setEditing] = useState(null);
   const [pairing, setPairing] = useState(null);
@@ -22,7 +21,6 @@ export default function BotSettings() {
   };
   useEffect(() => {
     load();
-    apiFetch('/whatsapp/evolution/status').then(setConfig).catch(err => setError(err.message));
   }, []);
   useEffect(() => {
     if (!pairing) return;
@@ -85,10 +83,6 @@ export default function BotSettings() {
         <div><h2 className="text-2xl font-bold">Chatbots</h2><p className="mt-1 text-sm text-[#52686D]">Configure o atendimento e vincule o WhatsApp pela Evolution API.</p></div>
         <button className={primary} onClick={() => open()}>Novo chatbot</button>
       </header>
-      {config && (!config.configured || !config.ai_configured) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        {!config.configured && <p>A conexão Evolution aguarda a configuração do servidor.</p>}
-        {!config.ai_configured && <p>A IA aguarda a chave NVIDIA no servidor para responder mensagens.</p>}
-      </div>}
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       {form && <form onSubmit={save} className="space-y-4 rounded-xl border border-[#D8E2E0] bg-white p-5">
         <h3 className="font-semibold">{editing ? 'Editar chatbot' : 'Cadastrar chatbot'}</h3>
@@ -103,7 +97,7 @@ export default function BotSettings() {
         <h3 className="font-semibold">{bot.name}</h3>
         <p className="text-sm text-[#52686D]">{bot.is_active === 0 ? 'Respostas pausadas' : 'Respostas habilitadas'} · {bot.whatsapp_instance ? 'Instância cadastrada' : 'WhatsApp não vinculado'}</p>
         <div className="flex flex-wrap gap-2">
-          <button className={primary} disabled={busy || !config?.configured || !config?.ai_configured} onClick={() => connect(bot.id)}>Vincular WhatsApp</button>
+          <button className={primary} disabled={busy} onClick={() => connect(bot.id)}>Vincular WhatsApp</button>
           <button className={secondary} onClick={() => open(bot)}>Editar</button>
           <button className={secondary + ' text-[#A52D3C]'} onClick={() => setDeleting(bot.id)}>Excluir</button>
         </div>
