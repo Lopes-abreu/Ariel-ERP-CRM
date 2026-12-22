@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react';
 import {
   Bot,
   Box,
-  Cpu,
   CreditCard,
   LayoutDashboard,
-  Lock,
   LogOut,
   Plus,
-  Send,
   ShoppingBag,
+  Settings,
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from './api';
+import ProductsTab from './ProductsTab';
+import AccountSettings from './AccountSettings';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -52,11 +52,12 @@ export default function App() {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'ai', label: 'IA NVIDIA', icon: Cpu, badge: isTopPlan ? 'TOP' : '🔒' },
+
     { id: 'bots', label: 'Bots', icon: Bot },
     { id: 'products', label: 'Produtos', icon: Box },
     { id: 'orders', label: 'Pedidos', icon: ShoppingBag },
     { id: 'plans', label: 'Planos', icon: CreditCard },
+    { id: 'settings', label: 'Configurações', icon: Settings },
   ];
 
   return (
@@ -121,9 +122,10 @@ export default function App() {
 
       <main className="flex-1 p-8 overflow-y-auto">
         {tab === 'dashboard' && <DashboardTab user={user} isTopPlan={isTopPlan} onGoPlans={() => setTab('plans')} />}
-        {tab === 'ai' && <NvidiaAiTab isTopPlan={isTopPlan} onGoPlans={() => setTab('plans')} />}
+
         {tab === 'bots' && <BotsTab />}
         {tab === 'products' && <ProductsTab />}
+        {tab === 'settings' && <AccountSettings user={user} onSaved={setUser} />}
         {tab === 'orders' && <OrdersTab />}
         {tab === 'plans' && <PlansTab user={user} onPlanUpdated={(p) => setUser({ ...user, ...p })} />}
       </main>
@@ -221,146 +223,10 @@ function AuthScreen({ onAuth }) {
   );
 }
 
-function DashboardTab({ user, isTopPlan, onGoPlans }) {
+function DashboardTab({ user }) {
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Olá, {user.name}</h2>
-        <p className="text-[#52686D] text-sm">Painel de gerenciamento em React + Tailwind e Backend Rust (Axum).</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-xl bg-white border border-[#D8E2E0] border-t-4 border-t-[#5DC1B9]">
-          <p className="text-xs text-[#52686D] uppercase">Plano Atual</p>
-          <p className="text-xl font-bold mt-1 uppercase text-[#28736D]">{user.plan}</p>
-          <p className="text-xs text-[#52686D] mt-1">Status: {user.plan_status}</p>
-        </div>
-
-        <div className="p-5 rounded-xl bg-white border border-[#D8E2E0] border-t-4 border-t-[#5DC1B9]">
-          <p className="text-xs text-[#52686D] uppercase">IA NVIDIA (NIM)</p>
-          <p className="text-xl font-bold mt-1">
-            {isTopPlan ? (
-              <span className="text-[#28736D]">Liberada</span>
-            ) : (
-              <span className="text-[#875B12]">Bloqueada</span>
-            )}
-          </p>
-          {!isTopPlan && (
-            <button onClick={onGoPlans} className="mt-2 text-xs text-[#28736D] hover:underline">
-              Assinar plano Top →
-            </button>
-          )}
-        </div>
-
-        <div className="p-5 rounded-xl bg-white border border-[#D8E2E0] border-t-4 border-t-[#5DC1B9]">
-          <p className="text-xs text-[#52686D] uppercase">Backend</p>
-          <p className="text-xl font-bold mt-1 text-[#28736D]">Rust + Axum</p>
-          <p className="text-xs text-[#52686D] mt-1">SQLite integrado</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function NvidiaAiTab({ isTopPlan, onGoPlans }) {
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-
-  if (!isTopPlan) {
-    return (
-      <div className="max-w-xl mx-auto mt-12 p-8 rounded-2xl bg-white border border-amber-500/30 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-amber-500/15 text-[#875B12] flex items-center justify-center mx-auto">
-          <Lock className="w-6 h-6" />
-        </div>
-        <h2 className="text-xl font-bold">IA NVIDIA exclusiva do Plano Top</h2>
-        <p className="text-sm text-[#52686D]">
-          O uso da inteligência artificial da NVIDIA só está disponível para contas com o plano <strong>Top</strong> ativo.
-        </p>
-        <button
-          onClick={onGoPlans}
-          className="px-5 py-2.5 rounded-lg bg-[#5DC1B9] hover:bg-[#4AA3A1] text-[#173C3B] font-semibold text-sm transition"
-        >
-          Fazer upgrade para o Plano Top
-        </button>
-      </div>
-    );
-  }
-
-  const send = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || sending) return;
-    const userMsg = { role: 'user', content: input };
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
-    setInput('');
-    setSending(true);
-    setError('');
-    try {
-      const data = await apiFetch('/ai/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: userMsg.content, history: messages }),
-      });
-      setMessages([...nextHistory, { role: 'assistant', content: data.reply }]);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <div className="max-w-3xl mx-auto flex flex-col h-[calc(100vh-6rem)]">
-      <div className="mb-4">
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <Cpu className="w-6 h-6 text-[#28736D]" />
-          IA NVIDIA (Plano Top)
-        </h2>
-        <p className="text-sm text-[#52686D]">Converse com o modelo NVIDIA configurado no servidor.</p>
-      </div>
-
-      {error && (
-        <div className="mb-3 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[#A52D3C] text-sm">
-          {error}
-        </div>
-      )}
-
-      <div className="flex-1 overflow-y-auto space-y-3 p-4 rounded-xl bg-white border border-[#D8E2E0] mb-4">
-        {messages.length === 0 && (
-          <p className="text-sm text-[#61777B] text-center mt-10">Envie uma mensagem para testar a IA da NVIDIA.</p>
-        )}
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`p-3 rounded-xl max-w-[80%] text-sm whitespace-pre-wrap ${
-              m.role === 'user'
-                ? 'ml-auto bg-[#E3F4F2] border border-[#5DC1B9]/50 text-[#245D59]'
-                : 'bg-[#F0F6F5] text-[#344B50]'
-            }`}
-          >
-            {m.content}
-          </div>
-        ))}
-      </div>
-
-      <form onSubmit={send} className="flex gap-2">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Digite sua mensagem..."
-          className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-[#D8E2E0] text-sm focus:outline-none focus:border-[#4AA3A1]"
-        />
-        <button
-          type="submit"
-          disabled={sending}
-          className="px-4 py-2.5 rounded-xl bg-[#5DC1B9] hover:bg-[#4AA3A1] disabled:opacity-50 text-[#173C3B] font-semibold text-sm flex items-center gap-2"
-        >
-          <Send className="w-4 h-4" />
-          {sending ? 'Enviando...' : 'Enviar'}
-        </button>
-      </form>
+    <div>
+      <h2 className="text-2xl font-bold">Olá, {user.name}</h2>
     </div>
   );
 }
@@ -413,90 +279,6 @@ function BotsTab() {
               <p className="text-xs text-[#52686D]">Provider: {b.model_provider}</p>
             </div>
             <button onClick={() => remove(b.id)} className="text-[#A52D3C] hover:text-[#852332]">
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ProductsTab() {
-  const [products, setProducts] = useState([]);
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
-  const [stock, setStock] = useState('');
-
-  const load = () => apiFetch('/products').then(setProducts);
-  useEffect(() => {
-    load();
-  }, []);
-
-  const create = async (e) => {
-    e.preventDefault();
-    await apiFetch('/products', {
-      method: 'POST',
-      body: JSON.stringify({
-        name,
-        price: parseFloat(price) || 0,
-        stock: parseInt(stock, 10) || 0,
-      }),
-    });
-    setName('');
-    setPrice('');
-    setStock('');
-    load();
-  };
-
-  const remove = async (id) => {
-    await apiFetch(`/products/${id}`, { method: 'DELETE' });
-    load();
-  };
-
-  return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Produtos</h2>
-      <form onSubmit={create} className="flex flex-wrap gap-2">
-        <input
-          type="text"
-          required
-          placeholder="Nome"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="px-3 py-2 rounded-lg bg-white border border-[#D8E2E0] text-sm"
-        />
-        <input
-          type="number"
-          step="0.01"
-          required
-          placeholder="Preço"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          className="w-28 px-3 py-2 rounded-lg bg-white border border-[#D8E2E0] text-sm"
-        />
-        <input
-          type="number"
-          required
-          placeholder="Estoque"
-          value={stock}
-          onChange={(e) => setStock(e.target.value)}
-          className="w-28 px-3 py-2 rounded-lg bg-white border border-[#D8E2E0] text-sm"
-        />
-        <button className="px-4 py-2 rounded-lg bg-[#5DC1B9] text-[#173C3B] font-semibold text-sm flex items-center gap-1">
-          <Plus className="w-4 h-4" /> Adicionar
-        </button>
-      </form>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {products.map((p) => (
-          <div key={p.id} className="p-4 rounded-xl bg-white border border-[#D8E2E0] flex justify-between items-center">
-            <div>
-              <p className="font-semibold">{p.name}</p>
-              <p className="text-xs text-[#52686D]">
-                R$ {Number(p.price).toFixed(2)} • Estoque: {p.stock}
-              </p>
-            </div>
-            <button onClick={() => remove(p.id)} className="text-[#A52D3C] hover:text-[#852332]">
               <Trash2 className="w-4 h-4" />
             </button>
           </div>
