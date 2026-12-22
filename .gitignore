@@ -8,6 +8,8 @@ coverage/
 .env
 .env.*
 !.env.example
+*.sqlite
+*.sqlite-*
 
 # Sessões e credenciais de integrações WhatsApp
 auth_info_baileys/
