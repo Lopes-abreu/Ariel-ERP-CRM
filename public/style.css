@@ -147,3 +147,6 @@ a:hover { text-decoration: underline; color: var(--primary-dark); }
   .item-actions button { flex: 1; }
   .hero h1 { font-size: 1.9rem; }
 }
+.nav-brand a, .nav-brand { display: inline-flex; align-items: center; gap: 9px; }
+.nav-brand a { color: var(--text); }
+.nav-brand .ariel-mark { width: 36px; height: 36px; flex-shrink: 0; }
