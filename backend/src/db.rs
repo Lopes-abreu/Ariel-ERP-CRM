@@ -27,6 +27,7 @@ pub fn init_db(path: &str) -> Result<DbPool> {
             whatsapp_instance TEXT,
             webhook_url TEXT,
             welcome_message TEXT,
+            instructions TEXT NOT NULL DEFAULT '',
             model_provider TEXT DEFAULT 'nvidia',
             model_name TEXT DEFAULT 'meta/llama-3.1-70b-instruct',
             api_key_encrypted TEXT,
@@ -78,6 +79,12 @@ pub fn init_db(path: &str) -> Result<DbPool> {
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS whatsapp_messages (
+            bot_id INTEGER NOT NULL,
+            message_id TEXT NOT NULL,
+            PRIMARY KEY (bot_id, message_id),
+            FOREIGN KEY (bot_id) REFERENCES bots(id) ON DELETE CASCADE
+        );
         ",
     )?;
     let has_whatsapp = {
@@ -87,6 +94,14 @@ pub fn init_db(path: &str) -> Result<DbPool> {
     };
     if !has_whatsapp {
         conn.execute("ALTER TABLE users ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''", [])?;
+    }
+    let has_instructions = {
+        let mut columns = conn.prepare("PRAGMA table_info(bots)")?;
+        let names = columns.query_map([], |row| row.get::<_, String>(1))?;
+        names.collect::<Result<Vec<_>>>()?.iter().any(|name| name == "instructions")
+    };
+    if !has_instructions {
+        conn.execute("ALTER TABLE bots ADD COLUMN instructions TEXT NOT NULL DEFAULT ''", [])?;
     }
     Ok(Arc::new(Mutex::new(conn)))
 }

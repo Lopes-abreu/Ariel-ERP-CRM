@@ -5,14 +5,13 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
-  Plus,
   ShoppingBag,
   Settings,
-  Trash2,
 } from 'lucide-react';
 import { apiFetch } from './api';
 import ProductsTab from './ProductsTab';
 import AccountSettings from './AccountSettings';
+import BotSettings from './BotSettings';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -123,7 +122,7 @@ export default function App() {
       <main className="flex-1 p-8 overflow-y-auto">
         {tab === 'dashboard' && <DashboardTab user={user} isTopPlan={isTopPlan} onGoPlans={() => setTab('plans')} />}
 
-        {tab === 'bots' && <BotsTab />}
+        {tab === 'bots' && <BotSettings />}
         {tab === 'products' && <ProductsTab />}
         {tab === 'settings' && <AccountSettings user={user} onSaved={setUser} />}
         {tab === 'orders' && <OrdersTab />}
@@ -227,63 +226,6 @@ function DashboardTab({ user }) {
   return (
     <div>
       <h2 className="text-2xl font-bold">Olá, {user.name}</h2>
-    </div>
-  );
-}
-
-function BotsTab() {
-  const [bots, setBots] = useState([]);
-  const [name, setName] = useState('');
-
-  const load = () => apiFetch('/bots').then(setBots);
-  useEffect(() => {
-    load();
-  }, []);
-
-  const create = async (e) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    await apiFetch('/bots', {
-      method: 'POST',
-      body: JSON.stringify({ name, model_provider: 'nvidia' }),
-    });
-    setName('');
-    load();
-  };
-
-  const remove = async (id) => {
-    await apiFetch(`/bots/${id}`, { method: 'DELETE' });
-    load();
-  };
-
-  return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Bots</h2>
-      <form onSubmit={create} className="flex gap-2 max-w-md">
-        <input
-          type="text"
-          placeholder="Nome do bot"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="flex-1 px-3 py-2 rounded-lg bg-white border border-[#D8E2E0] text-sm"
-        />
-        <button className="px-4 py-2 rounded-lg bg-[#5DC1B9] text-[#173C3B] font-semibold text-sm flex items-center gap-1">
-          <Plus className="w-4 h-4" /> Criar
-        </button>
-      </form>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {bots.map((b) => (
-          <div key={b.id} className="p-4 rounded-xl bg-white border border-[#D8E2E0] flex justify-between items-center">
-            <div>
-              <p className="font-semibold">{b.name}</p>
-              <p className="text-xs text-[#52686D]">Provider: {b.model_provider}</p>
-            </div>
-            <button onClick={() => remove(b.id)} className="text-[#A52D3C] hover:text-[#852332]">
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

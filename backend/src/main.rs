@@ -1,11 +1,12 @@
 mod auth;
 mod db;
 mod nvidia;
+mod whatsapp;
 
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{delete, get, post, put},
+    routing::{get, post, put},
     Json, Router,
 };
 use bcrypt::{hash, verify, DEFAULT_COST};
@@ -68,6 +69,8 @@ struct BotDto {
     whatsapp_instance: Option<String>,
     webhook_url: Option<String>,
     welcome_message: Option<String>,
+    #[serde(default)]
+    instructions: Option<String>,
     model_provider: Option<String>,
     model_name: Option<String>,
     is_active: Option<i64>,
@@ -132,7 +135,11 @@ async fn main() {
         .route("/api/plans", get(list_plans))
         .route("/api/plans/subscribe", post(subscribe_plan))
         .route("/api/bots", get(list_bots).post(create_bot))
-        .route("/api/bots/:id", delete(delete_bot))
+        .route("/api/bots/:id", put(whatsapp::update_bot).delete(delete_bot))
+        .route("/api/bots/:id/connect", post(whatsapp::connect))
+        .route("/api/bots/:id/connection", get(whatsapp::connection))
+        .route("/api/whatsapp/evolution/webhook", post(whatsapp::webhook))
+        .route("/api/whatsapp/evolution/status", get(whatsapp::status))
         .route("/api/products", get(list_products).post(create_product))
         .route("/api/products/:id", put(update_product).delete(delete_product))
         .route("/api/orders", get(list_orders))
@@ -398,7 +405,7 @@ async fn ai_chat(
 async fn list_bots(State(state): State<AppState>, user: AuthUser) -> Json<Vec<BotDto>> {
     let conn = state.db.lock().unwrap();
     let mut stmt = conn
-        .prepare("SELECT id, name, whatsapp_instance, webhook_url, welcome_message, model_provider, model_name, is_active FROM bots WHERE user_id = ?1 ORDER BY id DESC")
+        .prepare("SELECT id, name, whatsapp_instance, webhook_url, welcome_message, model_provider, model_name, is_active, instructions FROM bots WHERE user_id = ?1 ORDER BY id DESC")
         .unwrap();
     let rows = stmt
         .query_map([user.id], |r| {
@@ -411,6 +418,7 @@ async fn list_bots(State(state): State<AppState>, user: AuthUser) -> Json<Vec<Bo
                 model_provider: r.get(5)?,
                 model_name: r.get(6)?,
                 is_active: r.get(7)?,
+                instructions: r.get(8)?,
             })
         })
         .unwrap();
@@ -425,16 +433,15 @@ async fn create_bot(
 ) -> (StatusCode, Json<Value>) {
     let conn = state.db.lock().unwrap();
     conn.execute(
-        "INSERT INTO bots (user_id, name, whatsapp_instance, webhook_url, welcome_message, model_provider, model_name, is_active) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO bots (user_id, name, whatsapp_instance, webhook_url, welcome_message, model_provider, model_name, is_active, instructions) VALUES (?1, ?2, NULL, NULL, ?3, ?4, ?5, ?6, ?7)",
         (
             user.id,
             &body.name,
-            &body.whatsapp_instance,
-            &body.webhook_url,
             &body.welcome_message,
             body.model_provider.as_deref().unwrap_or("nvidia"),
             body.model_name.as_deref().unwrap_or("meta/llama-3.1-70b-instruct"),
             body.is_active.unwrap_or(1),
+            body.instructions.as_deref().unwrap_or(""),
         ),
     )
     .unwrap();

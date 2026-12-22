@@ -34,7 +34,10 @@ pub async fn chat_with_nvidia(
         return Err("Chave NVIDIA_API_KEY não configurada no servidor.".to_string());
     }
 
-    let client = Client::new();
+    let client = Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|_| "Erro ao preparar a conexão com a IA.".to_string())?;
     let payload = NvidiaRequest {
         model: model.to_string(),
         messages,
