@@ -1,6 +1,6 @@
 use crate::{
     auth::AuthUser,
-    nvidia::{chat_with_nvidia, ChatMessage},
+    ai::{self, ChatMessage},
     AppState,
 };
 use axum::{
@@ -37,7 +37,7 @@ fn config() -> Result<Config, ApiError> {
             && u.password().is_none()
     });
     let valid_public = reqwest::Url::parse(&public).is_ok_and(|u| {
-        u.scheme() == "https"
+        (u.scheme() == "https" || (u.scheme() == "http" && matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
             && u.host_str().is_some()
             && u.username().is_empty()
             && u.password().is_none()
@@ -138,7 +138,7 @@ pub async fn update_bot(
 
 pub async fn status(_user: AuthUser) -> Json<Value> {
     Json(
-        json!({ "configured": config().is_ok(), "ai_configured": env::var("NVIDIA_API_KEY").is_ok_and(|v| !v.trim().is_empty()) }),
+        json!({ "configured": config().is_ok(), "ai_configured": ai::configured() }),
     )
 }
 
@@ -275,7 +275,14 @@ pub async fn webhook(
             .pointer("/key/remoteJid")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let Some(number) = jid.strip_suffix("@s.whatsapp.net") else {
+        // WhatsApp may identify a contact by LID and provide the phone JID
+        // separately. Never treat the opaque LID itself as a phone number.
+        let phone_jid = if jid.ends_with("@lid") {
+            message.pointer("/key/remoteJidAlt").and_then(Value::as_str).unwrap_or("")
+        } else {
+            jid
+        };
+        let Some(number) = phone_jid.strip_suffix("@s.whatsapp.net") else {
             continue;
         };
         if !(10..=15).contains(&number.len()) || !number.bytes().all(|b| b.is_ascii_digit()) {
@@ -297,7 +304,7 @@ pub async fn webhook(
         let context = {
             let conn = state.db.lock().unwrap();
             let row = conn.query_row(
-                "SELECT id, user_id, name, COALESCE(welcome_message,''), instructions FROM bots WHERE whatsapp_instance = ?1 AND is_active = 1",
+                "SELECT id, user_id, name, COALESCE(welcome_message,''), COALESCE(instructions,'') FROM bots WHERE whatsapp_instance = ?1 AND is_active = 1",
                 [name], |r| Ok((r.get::<_,i64>(0)?, r.get::<_,i64>(1)?, r.get::<_,String>(2)?, r.get::<_,String>(3)?, r.get::<_,String>(4)?))
             );
             let Ok((bot_id, owner, bot_name, welcome, instructions)) = row else {
@@ -344,9 +351,7 @@ pub async fn webhook(
         };
         let prompt = format!("Você é {}. Atenda clientes em português. Não invente preços ou estoque. Use o catálogo abaixo.\nBoas-vindas: {}\nInstruções da loja: {}\nCatálogo:\n{}",
             context.1, context.2, context.3, context.4);
-        let reply = chat_with_nvidia(
-            &state.nvidia_api_key,
-            &state.nvidia_model,
+        let reply = ai::chat(
             vec![
                 ChatMessage {
                     role: "system".into(),
@@ -373,13 +378,26 @@ pub async fn webhook(
                 ));
             }
         };
-        evolution(
+        let sent = evolution(
             &cfg,
             reqwest::Method::POST,
             &format!("/message/sendText/{name}"),
             Some(json!({ "number": number, "text": reply })),
         )
-        .await?;
+        .await;
+        if let Err(err) = sent {
+            let conn = state.db.lock().unwrap();
+            let _ = conn.execute(
+                "DELETE FROM whatsapp_messages WHERE bot_id = ?1 AND message_id = ?2",
+                (context.0, id),
+            );
+            return Err(err);
+        }
+        let conn = state.db.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO whatsapp_replies(bot_id,message_id,phone) VALUES (?1,?2,?3)",
+            (context.0, id, number),
+        );
     }
     Ok(StatusCode::OK)
 }

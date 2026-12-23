@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
 import {
-  Bot,
   Box,
   CreditCard,
   LayoutDashboard,
   LogOut,
-  ShoppingBag,
+  ArrowLeftRight,
   Settings,
 } from 'lucide-react';
 import { apiFetch } from './api';
 import ProductsTab from './ProductsTab';
 import AccountSettings from './AccountSettings';
 import BotSettings from './BotSettings';
+import Dashboard from './Dashboard';
+import Movements from './Movements';
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('dashboard');
+  const [movementProduct, setMovementProduct] = useState(null);
+  const openMovements = (id = null) => { setMovementProduct(id); setTab('movements'); };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -52,16 +55,15 @@ export default function App() {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
 
-    { id: 'bots', label: 'Bots', icon: Bot },
     { id: 'products', label: 'Produtos', icon: Box },
-    { id: 'orders', label: 'Pedidos', icon: ShoppingBag },
+    { id: 'movements', label: 'Movimentações', icon: ArrowLeftRight },
     { id: 'plans', label: 'Planos', icon: CreditCard },
     { id: 'settings', label: 'Configurações', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen flex bg-white text-[#2C3E50]">
-      <aside className="w-64 border-r border-[#D8E2E0] bg-[#F1FAF8] p-5 flex flex-col justify-between">
+    <div className="min-h-screen flex flex-col bg-[#F8FBFA] text-[#2C3E50] md:flex-row">
+      <aside className="border-b border-[#D8E2E0] bg-[#F1FAF8] p-4 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:border-r md:border-b-0 md:p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-2.5 mb-8">
             <div className="h-9 w-9 rounded-xl bg-[#E3F4F2] border border-[#5DC1B9]/40 flex items-center justify-center text-[#28736D]">
@@ -72,15 +74,15 @@ export default function App() {
             </div>
           </div>
 
-          <nav className="space-y-1">
+          <nav className="flex flex-wrap gap-1 md:block md:space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                  onClick={() => { setMovementProduct(null); setTab(item.id); }}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition md:w-full ${
                     active
                       ? 'bg-[#E3F4F2] text-[#28736D] border border-[#5DC1B9]/50'
                       : 'text-[#52686D] hover:text-[#344B50] hover:bg-[#E3F4F2]'
@@ -101,7 +103,7 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="pt-4 border-t border-[#D8E2E0]">
+        <div className="mt-3 border-t border-[#D8E2E0] pt-4">
           <div className="mb-3">
             <p className="text-sm font-medium truncate">{user.name}</p>
             <p className="text-xs text-[#52686D] truncate">{user.email}</p>
@@ -119,13 +121,12 @@ export default function App() {
         </div>
       </aside>
 
-      <main className="flex-1 p-8 overflow-y-auto">
-        {tab === 'dashboard' && <DashboardTab user={user} isTopPlan={isTopPlan} onGoPlans={() => setTab('plans')} />}
+      <main className="min-w-0 flex-1 p-4 md:p-8">
+        {tab === 'dashboard' && <Dashboard user={user} onMovements={() => openMovements()} />}
 
-        {tab === 'bots' && <BotSettings />}
-        {tab === 'products' && <ProductsTab />}
-        {tab === 'settings' && <AccountSettings user={user} onSaved={setUser} />}
-        {tab === 'orders' && <OrdersTab />}
+        {tab === 'products' && <ProductsTab onMovements={openMovements} />}
+        {tab === 'settings' && <SettingsHub user={user} onSaved={setUser} />}
+        {tab === 'movements' && <Movements initialProduct={movementProduct} />}
         {tab === 'plans' && <PlansTab user={user} onPlanUpdated={(p) => setUser({ ...user, ...p })} />}
       </main>
     </div>
@@ -222,45 +223,18 @@ function AuthScreen({ onAuth }) {
   );
 }
 
-function DashboardTab({ user }) {
-  return (
-    <div>
-      <h2 className="text-2xl font-bold">Olá, {user.name}</h2>
+function SettingsHub({ user, onSaved }) {
+  const [section, setSection] = useState('account');
+  return <section className="mx-auto max-w-4xl space-y-5">
+    <header><h2 className="text-3xl font-bold">Configurações</h2>
+      <p className="mt-1 text-sm text-[#52686D]">Gerencie sua conta e o atendimento.</p></header>
+    <div className="flex gap-2 border-b border-[#D8E2E0]" role="tablist" aria-label="Configurações">
+      {[['account', 'Minha conta'], ['bot', 'Chatbot e WhatsApp']].map(([id, label]) =>
+        <button key={id} role="tab" aria-selected={section === id} onClick={() => setSection(id)}
+          className={'border-b-2 px-4 py-3 text-sm font-semibold ' + (section === id ? 'border-[#4AA3A1] text-[#28736D]' : 'border-transparent text-[#52686D]')}>{label}</button>)}
     </div>
-  );
-}
-
-function OrdersTab() {
-  const [orders, setOrders] = useState([]);
-  useEffect(() => {
-    apiFetch('/orders').then(setOrders);
-  }, []);
-
-  return (
-    <div className="space-y-4">
-      <h2 className="text-2xl font-bold">Pedidos</h2>
-      {orders.length === 0 ? (
-        <p className="text-sm text-[#52686D]">Nenhum pedido registrado.</p>
-      ) : (
-        <div className="space-y-2">
-          {orders.map((o) => (
-            <div key={o.id} className="p-4 rounded-xl bg-white border border-[#D8E2E0] flex justify-between">
-              <div>
-                <p className="font-semibold">{o.customer_name || 'Cliente'}</p>
-                <p className="text-xs text-[#52686D]">
-                  {o.product_name} × {o.quantity}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-semibold text-[#28736D]">R$ {Number(o.total_value).toFixed(2)}</p>
-                <p className="text-xs text-[#52686D] uppercase">{o.status}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+    <div role="tabpanel">{section === 'account' ? <AccountSettings user={user} onSaved={onSaved}/> : <BotSettings/>}</div>
+  </section>;
 }
 
 function PlansTab({ user, onPlanUpdated }) {

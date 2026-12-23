@@ -8,7 +8,7 @@ const primary = 'rounded-lg bg-[#5DC1B9] px-4 py-2.5 text-sm font-semibold text-
 const secondary = 'rounded-lg border border-[#D8E2E0] bg-white px-3 py-2 text-sm font-medium hover:bg-[#E3F4F2]';
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function ProductsTab() {
+export default function ProductsTab({ onMovements }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -106,7 +106,8 @@ export default function ProductsTab() {
             <label className="space-y-1 text-sm">Nome<input className={field} required maxLength={120} value={form.name} onChange={e => change('name', e.target.value)} /></label>
             <label className="space-y-1 text-sm">Categoria<input className={field} value={form.category || ''} onChange={e => change('category', e.target.value)} /></label>
             <label className="space-y-1 text-sm">Preço (R$)<input className={field} type="number" min="0" step="0.01" required value={form.price} onChange={e => change('price', e.target.value)} /></label>
-            <label className="space-y-1 text-sm">Estoque<input className={field} type="number" min="0" step="1" required value={form.stock} onChange={e => change('stock', e.target.value)} /></label>
+            <label className="space-y-1 text-sm">{editingId ? 'Estoque atual' : 'Estoque inicial'}<input className={field} type="number" min="0" step="1" required readOnly={!!editingId} value={form.stock} onChange={e => change('stock', e.target.value)} />
+              {editingId && <span className="text-xs text-[#52686D]">Altere a quantidade em Movimentações.</span>}</label>
           </div>
           <label className="block space-y-1 text-sm">Descrição<textarea className={field} value={form.description || ''} onChange={e => change('description', e.target.value)} /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active !== 0} onChange={e => change('is_active', e.target.checked ? 1 : 0)} /> Produto ativo</label>
@@ -140,6 +141,7 @@ export default function ProductsTab() {
                   <td className="px-2 py-3"><span className={'rounded-full px-2 py-1 text-xs ' + (p.is_active === 0 ? 'bg-gray-100 text-gray-700' : 'bg-[#E3F4F2] text-[#28736D]')}>{p.is_active === 0 ? 'Inativo' : 'Ativo'}</span></td>
                   <td className="px-2 py-3"><div className="flex flex-wrap gap-2">
                     <button className={secondary} onClick={() => open(p)}><Pencil className="mr-1 inline h-3.5 w-3.5" />Editar</button>
+                    <button className={secondary} onClick={() => onMovements(p.id)}>Movimentar</button>
                     <button className={secondary} disabled={busy} onClick={() => toggle(p)}>{p.is_active === 0 ? 'Ativar' : 'Desativar'}</button>
                     <button className={secondary + ' text-[#A52D3C]'} onClick={() => setDeleting(p)}><Trash2 className="mr-1 inline h-3.5 w-3.5" />Excluir</button>
                   </div></td>

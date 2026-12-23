@@ -1,24 +1,11 @@
-# WhatsApp pela Evolution API
+# WhatsApp local com Evolution
 
-No painel Ariel, abra **Bots**, cadastre um chatbot, salve as instruções e selecione **Vincular WhatsApp**. Leia o QR Code em WhatsApp → Dispositivos conectados. A tela consulta o estado da conexão a cada cinco segundos.
+No Windows, execute `scripts/setup-local.ps1` com Node.js, npm, Git e Rust/Cargo instalados. O script prepara Evolution 2.3.8 e PostgreSQL locais sem Docker, gera segredos e inicia a Ariel. Configure `OPENAI_API_KEY` no `.env` local para respostas de IA. Não publique esse arquivo.
 
-## Configuração do servidor
+Para iniciar novamente após a preparação, execute `node scripts/start-ariel-local.mjs` na raiz. A interface fica em http://127.0.0.1:5174. A Evolution usa a porta 18080 e o PostgreSQL a 5439, ambos locais.
 
-Instale e ative uma instância da Evolution API v2 com o provedor WhatsApp Web (Baileys). A versão 2.4 exige ativação de licença. Consulte as [notas oficiais](https://github.com/evolution-foundation/evolution-api/blob/main/CHANGELOG.md) e a [documentação](https://docs.evolutionfoundation.com.br/).
+Em Configurações → Chatbot e WhatsApp, salve as instruções, vincule o WhatsApp e leia o QR Code em Dispositivos conectados. O atendimento automático precisa estar habilitado.
 
-Configure estas variáveis no ambiente privado do backend Rust, por exemplo em `backend/.env`:
+O webhook local funciona porque Evolution e Ariel rodam na mesma máquina. Em produção, configure `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `ARIEL_PUBLIC_URL` com HTTPS e `EVOLUTION_WEBHOOK_SECRET` com pelo menos 32 caracteres no ambiente privado. Restrinja o acesso à Evolution e ao banco.
 
-| Variável | Conteúdo |
-| --- | --- |
-| `EVOLUTION_API_URL` | Endereço da sua Evolution API, acessível pelo backend |
-| `EVOLUTION_API_KEY` | Chave de autenticação da Evolution |
-| `ARIEL_PUBLIC_URL` | URL HTTPS pública da Ariel, encaminhada ao backend |
-| `EVOLUTION_WEBHOOK_SECRET` | Segredo aleatório de pelo menos 32 caracteres |
-| `NVIDIA_API_KEY` | Chave da NVIDIA para gerar respostas |
-| `NVIDIA_MODEL` | Modelo NVIDIA, opcional |
-
-Reinicie o backend após configurar. O endereço público precisa encaminhar `/api/whatsapp/evolution/webhook` ao backend e preservar o cabeçalho `X-Ariel-Webhook-Secret`. Um endereço local como `127.0.0.1` não recebe eventos de um servidor remoto.
-
-A Ariel cria uma instância por chatbot e configura o webhook. Mensagens de texto individuais recebidas são enviadas à NVIDIA com as instruções e até 100 produtos ativos do usuário. As respostas são enviadas pela Evolution. Mensagens de grupos, mídias e identificadores de contato sem número são ignorados. A integração não mantém histórico da conversa no contexto da IA.
-
-Use uma conta de WhatsApp destinada a testes. A conexão via WhatsApp Web é não oficial e pode resultar em bloqueio da conta. Proteja as chaves e sessões da Evolution. A exclusão do chatbot no painel não remove a instância na Evolution, que deve ser removida pelo administrador.
+O modo WhatsApp Web é não oficial e pode sofrer bloqueios ou exigir nova vinculação. Use um número de teste. A integração atende mensagens de texto individuais e envia instruções e até 100 produtos ativos ao modelo. Consulte [RAG](rag.md) para a evolução da busca de conhecimento.

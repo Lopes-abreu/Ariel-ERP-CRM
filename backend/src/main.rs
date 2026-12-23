@@ -1,6 +1,7 @@
 mod auth;
 mod db;
-mod nvidia;
+mod inventory;
+mod ai;
 mod whatsapp;
 
 use axum::{
@@ -17,14 +18,12 @@ use tower_http::cors::{Any, CorsLayer};
 
 use auth::{create_token, AuthUser};
 use db::DbPool;
-use nvidia::{chat_with_nvidia, ChatMessage};
+use ai::ChatMessage;
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: DbPool,
     pub jwt_secret: String,
-    pub nvidia_api_key: String,
-    pub nvidia_model: String,
 }
 
 #[derive(Deserialize)]
@@ -59,7 +58,6 @@ struct AiChatReq {
     message: String,
     #[serde(default)]
     history: Vec<ChatMessage>,
-    model: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -71,8 +69,6 @@ struct BotDto {
     welcome_message: Option<String>,
     #[serde(default)]
     instructions: Option<String>,
-    model_provider: Option<String>,
-    model_name: Option<String>,
     is_active: Option<i64>,
 }
 
@@ -108,17 +104,12 @@ async fn main() {
     let port = env::var("PORT").unwrap_or_else(|_| "3001".to_string());
     let db_path = env::var("DATABASE_PATH").unwrap_or_else(|_| "../server/database.sqlite".to_string());
     let jwt_secret = env::var("JWT_SECRET").unwrap_or_else(|_| "dev_secret_change_me".to_string());
-    let nvidia_api_key = env::var("NVIDIA_API_KEY").unwrap_or_default();
-    let nvidia_model =
-        env::var("NVIDIA_MODEL").unwrap_or_else(|_| "meta/llama-3.1-70b-instruct".to_string());
 
     let pool = db::init_db(&db_path).expect("Falha ao inicializar SQLite");
 
     let state = AppState {
         db: pool,
         jwt_secret,
-        nvidia_api_key,
-        nvidia_model,
     };
 
     let cors = CorsLayer::new()
@@ -143,6 +134,8 @@ async fn main() {
         .route("/api/products", get(list_products).post(create_product))
         .route("/api/products/:id", put(update_product).delete(delete_product))
         .route("/api/orders", get(list_orders))
+        .route("/api/movements", get(inventory::list).post(inventory::create))
+        .route("/api/dashboard", get(inventory::dashboard))
         .route("/api/ai/chat", post(ai_chat))
         .layer(cors)
         .with_state(state);
@@ -364,7 +357,7 @@ async fn subscribe_plan(
 }
 
 async fn ai_chat(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     user: AuthUser,
     Json(body): Json<AiChatReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
@@ -372,7 +365,7 @@ async fn ai_chat(
         return Err((
             StatusCode::FORBIDDEN,
             Json(json!({
-                "error": "A IA da NVIDIA está disponível exclusivamente no plano Top ativo.",
+                "error": "A IA está disponível exclusivamente no plano Top ativo.",
                 "required_plan": "top"
             })),
         ));
@@ -390,15 +383,14 @@ async fn ai_chat(
         content: body.message,
     });
 
-    let model = body.model.unwrap_or_else(|| state.nvidia_model.clone());
-    let reply = chat_with_nvidia(&state.nvidia_api_key, &model, messages)
+    let reply = ai::chat(messages)
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, Json(json!({ "error": e }))))?;
 
     Ok(Json(json!({
         "reply": reply,
-        "model": model,
-        "provider": "nvidia"
+        "model": ai::MODEL,
+        "provider": ai::PROVIDER
     })))
 }
 
@@ -415,8 +407,6 @@ async fn list_bots(State(state): State<AppState>, user: AuthUser) -> Json<Vec<Bo
                 whatsapp_instance: r.get(2)?,
                 webhook_url: r.get(3)?,
                 welcome_message: r.get(4)?,
-                model_provider: r.get(5)?,
-                model_name: r.get(6)?,
                 is_active: r.get(7)?,
                 instructions: r.get(8)?,
             })
@@ -432,14 +422,18 @@ async fn create_bot(
     Json(body): Json<BotDto>,
 ) -> (StatusCode, Json<Value>) {
     let conn = state.db.lock().unwrap();
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM bots WHERE user_id=?1", [user.id], |r| r.get(0)).unwrap_or(0);
+    if count > 0 {
+        return (StatusCode::CONFLICT, Json(json!({ "error": "Esta conta já possui um chatbot. Edite a configuração existente." })));
+    }
     conn.execute(
         "INSERT INTO bots (user_id, name, whatsapp_instance, webhook_url, welcome_message, model_provider, model_name, is_active, instructions) VALUES (?1, ?2, NULL, NULL, ?3, ?4, ?5, ?6, ?7)",
         (
             user.id,
             &body.name,
             &body.welcome_message,
-            body.model_provider.as_deref().unwrap_or("nvidia"),
-            body.model_name.as_deref().unwrap_or("meta/llama-3.1-70b-instruct"),
+            ai::PROVIDER,
+            ai::MODEL,
             body.is_active.unwrap_or(1),
             body.instructions.as_deref().unwrap_or(""),
         ),
@@ -488,8 +482,13 @@ async fn create_product(
     user: AuthUser,
     Json(body): Json<ProductDto>,
 ) -> (StatusCode, Json<Value>) {
-    let conn = state.db.lock().unwrap();
-    conn.execute(
+    if body.name.trim().is_empty() || body.stock < 0 || body.stock > 1_000_000_000
+        || !body.price.is_finite() || body.price < 0.0 || body.price > 1_000_000_000.0 {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "Confira os dados do produto." })));
+    }
+    let mut conn = state.db.lock().unwrap();
+    let tx = conn.transaction().unwrap();
+    tx.execute(
         "INSERT INTO products (user_id, name, description, price, stock, category, image_url, is_active) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         (
             user.id,
@@ -503,9 +502,15 @@ async fn create_product(
         ),
     )
     .unwrap();
+    let id = tx.last_insert_rowid();
+    if body.stock > 0 {
+        tx.execute("INSERT INTO stock_movements(user_id,product_id,product_name,kind,quantity,unit_cents,note) VALUES (?1,?2,?3,'initial',?4,0,'Saldo inicial do produto')",
+            (user.id, id, &body.name, body.stock)).unwrap();
+    }
+    tx.commit().unwrap();
     (
         StatusCode::CREATED,
-        Json(json!({ "id": conn.last_insert_rowid() })),
+        Json(json!({ "id": id })),
     )
 }
 
@@ -517,12 +522,11 @@ async fn update_product(
 ) -> StatusCode {
     let conn = state.db.lock().unwrap();
     conn.execute(
-        "UPDATE products SET name = ?1, description = ?2, price = ?3, stock = ?4, category = ?5, image_url = ?6, is_active = ?7 WHERE id = ?8 AND user_id = ?9",
+        "UPDATE products SET name = ?1, description = ?2, price = ?3, category = ?4, image_url = ?5, is_active = ?6 WHERE id = ?7 AND user_id = ?8",
         (
             &body.name,
             &body.description,
             body.price,
-            body.stock,
             &body.category,
             &body.image_url,
             body.is_active.unwrap_or(1),

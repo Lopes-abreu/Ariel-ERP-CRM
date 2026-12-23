@@ -61,7 +61,6 @@ export default function AccountSettings({ user, onSaved }) {
 
   return (
     <section className="mx-auto max-w-3xl space-y-5">
-      <header><h2 className="text-2xl font-bold">Configurações</h2><p className="mt-1 text-sm text-[#52686D]">Gerencie os dados da sua conta.</p></header>
       <form onSubmit={save} className="space-y-5 rounded-xl border border-[#D8E2E0] bg-white p-6">
         <h3 className="font-semibold">Dados pessoais</h3>
         <div className="grid gap-4 md:grid-cols-2">

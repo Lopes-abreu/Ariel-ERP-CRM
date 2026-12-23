@@ -1,123 +1,90 @@
 import { useEffect, useState } from 'react';
+import { Bot, MessageCircle, QrCode } from 'lucide-react';
 import { apiFetch } from './api';
 
 const field = 'w-full rounded-lg border border-[#D8E2E0] bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#4AA3A1]';
-const primary = 'rounded-lg bg-[#5DC1B9] px-4 py-2.5 text-sm font-semibold text-[#173C3B] hover:bg-[#4AA3A1] disabled:opacity-50';
-const secondary = 'rounded-lg border border-[#D8E2E0] bg-white px-3 py-2 text-sm hover:bg-[#E3F4F2] disabled:opacity-50';
-const empty = { name: '', welcome_message: 'Olá! Como posso ajudar você?', instructions: '', is_active: true };
+const button = 'rounded-lg bg-[#5DC1B9] px-4 py-2.5 text-sm font-semibold text-[#173C3B] hover:bg-[#4AA3A1] disabled:opacity-50';
+const empty = { name: 'Atendimento Ariel', welcome_message: 'Olá! Como posso ajudar você?', instructions: '', is_active: true };
 
 export default function BotSettings() {
-  const [bots, setBots] = useState([]);
-  const [form, setForm] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [pairing, setPairing] = useState(null);
+  const [bot, setBot] = useState(null);
+  const [form, setForm] = useState(empty);
+  const [connection, setConnection] = useState('unknown');
   const [qr, setQr] = useState('');
-  const [state, setState] = useState('');
-  const [error, setError] = useState('');
+  const [pairing, setPairing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(null);
-  const load = async () => {
-    try { setBots(await apiFetch('/bots')); } catch (err) { setError(err.message); }
-  };
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   useEffect(() => {
-    load();
+    let live = true;
+    apiFetch('/bots').then(async bots => {
+      const selected = bots.find(b => b.whatsapp_instance) || bots[0];
+      if (!live || !selected) return;
+      setBot(selected);
+      setForm({ name: selected.name, welcome_message: selected.welcome_message || '', instructions: selected.instructions || '', is_active: selected.is_active !== 0 });
+      const result = await apiFetch('/bots/' + selected.id + '/connection');
+      if (live) setConnection(result.state);
+    }).catch(e => live && setError(e.message));
+    return () => { live = false; };
   }, []);
   useEffect(() => {
-    if (!pairing) return;
-    const poll = async () => {
+    if (!pairing || !bot) return;
+    const timer = setInterval(async () => {
       try {
-        const result = await apiFetch(`/bots/${pairing}/connection`);
-        setState(result.state);
-        if (result.state === 'open') setQr('');
-      } catch (err) { setError(err.message); }
-    };
-    poll();
-    const timer = setInterval(poll, 5000);
+        const result = await apiFetch('/bots/' + bot.id + '/connection');
+        setConnection(result.state);
+        if (result.state === 'open') { setPairing(false); setQr(''); setNotice('WhatsApp conectado.'); }
+      } catch (e) { setError(e.message); }
+    }, 4000);
     return () => clearInterval(timer);
-  }, [pairing]);
-
-  const open = (bot = null) => {
-    setError('');
-    setEditing(bot?.id ?? null);
-    setForm(bot ? {
-      name: bot.name, welcome_message: bot.welcome_message || '',
-      instructions: bot.instructions || '', is_active: bot.is_active !== 0,
-    } : { ...empty });
-  };
-  const change = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  }, [pairing, bot]);
+  const change = (key, value) => setForm(f => ({ ...f, [key]: value }));
   const save = async e => {
-    e.preventDefault();
-    setBusy(true); setError('');
+    e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      await apiFetch(editing ? `/bots/${editing}` : '/bots', {
-        method: editing ? 'PUT' : 'POST',
-        body: JSON.stringify({ ...form, name: form.name.trim(), is_active: form.is_active ? 1 : 0 }),
+      const result = await apiFetch(bot ? '/bots/' + bot.id : '/bots', {
+        method: bot ? 'PUT' : 'POST',
+        body: JSON.stringify({ ...form, is_active: bot ? form.is_active : Number(form.is_active) }),
       });
-      setForm(null); await load();
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
+      if (!bot) setBot({ id: result.id });
+      setNotice('Configuração salva.');
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const connect = async id => {
-    setBusy(true); setError(''); setQr(''); setState(''); setPairing(id);
+  const connect = async () => {
+    setBusy(true); setError(''); setNotice(''); setQr('');
     try {
-      const result = await apiFetch(`/bots/${id}/connect`, { method: 'POST' });
-      if (result.qrcode) {
-        const image = result.qrcode.startsWith('data:image/png;base64,')
-          ? result.qrcode : 'data:image/png;base64,' + result.qrcode;
-        if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image)) setQr(image);
-      }
-      await load();
-    } catch (err) { setError(err.message); setPairing(null); } finally { setBusy(false); }
+      const result = await apiFetch('/bots/' + bot.id + '/connect', { method: 'POST' });
+      const image = result.qrcode || '';
+      const url = image.startsWith('data:image/png;base64,') ? image : 'data:image/png;base64,' + image;
+      if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)) setQr(url);
+      setPairing(true);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const remove = async () => {
-    setBusy(true); setError('');
-    try {
-      await apiFetch(`/bots/${deleting}`, { method: 'DELETE' });
-      if (pairing === deleting) setPairing(null);
-      setDeleting(null); await load();
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
-  };
-
-  return (
-    <section className="mx-auto max-w-5xl space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-2xl font-bold">Chatbots</h2><p className="mt-1 text-sm text-[#52686D]">Configure o atendimento e vincule o WhatsApp pela Evolution API.</p></div>
-        <button className={primary} onClick={() => open()}>Novo chatbot</button>
-      </header>
-      {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-      {form && <form onSubmit={save} className="space-y-4 rounded-xl border border-[#D8E2E0] bg-white p-5">
-        <h3 className="font-semibold">{editing ? 'Editar chatbot' : 'Cadastrar chatbot'}</h3>
-        <label className="block space-y-1 text-sm">Nome do chatbot<input className={field} required maxLength={120} value={form.name} onChange={e => change('name', e.target.value)} /></label>
-        <label className="block space-y-1 text-sm">Mensagem de boas-vindas<textarea className={field} maxLength={2000} value={form.welcome_message} onChange={e => change('welcome_message', e.target.value)} /></label>
-        <label className="block space-y-1 text-sm">Instruções de atendimento<textarea className={field} rows={4} maxLength={8000} placeholder="Ex. Informe os horários da loja e consulte o catálogo para preços." value={form.instructions} onChange={e => change('instructions', e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => change('is_active', e.target.checked)} /> Responder automaticamente</label>
-        <div className="flex gap-2"><button className={primary} disabled={busy}>Salvar</button><button className={secondary} type="button" onClick={() => setForm(null)}>Cancelar</button></div>
-      </form>}
-      {!bots.length && !form && <p className="rounded-xl border border-[#D8E2E0] bg-white p-6 text-sm text-[#52686D]">Cadastre um chatbot para vincular seu WhatsApp.</p>}
-      {bots.map(bot => <article key={bot.id} className="space-y-3 rounded-xl border border-[#D8E2E0] bg-white p-5">
-        <h3 className="font-semibold">{bot.name}</h3>
-        <p className="text-sm text-[#52686D]">{bot.is_active === 0 ? 'Respostas pausadas' : 'Respostas habilitadas'} · {bot.whatsapp_instance ? 'Instância cadastrada' : 'WhatsApp não vinculado'}</p>
-        <div className="flex flex-wrap gap-2">
-          <button className={primary} disabled={busy} onClick={() => connect(bot.id)}>Vincular WhatsApp</button>
-          <button className={secondary} onClick={() => open(bot)}>Editar</button>
-          <button className={secondary + ' text-[#A52D3C]'} onClick={() => setDeleting(bot.id)}>Excluir</button>
-        </div>
-      </article>)}
-      {pairing && <div className="space-y-3 rounded-xl border border-[#5DC1B9] bg-white p-5">
-        <h3 className="font-semibold">Conexão WhatsApp</h3>
-        {state === 'open' ? <p className="text-[#28736D]">WhatsApp conectado.</p> : <>
-          <p className="text-sm">No WhatsApp, abra Dispositivos conectados e leia o QR Code.</p>
-          {qr && <img src={qr} alt="QR Code de vinculação do WhatsApp" className="h-56 w-56" />}
-          <p className="text-sm text-[#52686D]">Se o código expirar, gere outro.</p>
-          <button className={secondary} disabled={busy} onClick={() => connect(pairing)}>Atualizar QR Code</button>
-        </>}
-        <button className={secondary} onClick={() => { setPairing(null); setQr(''); }}>Fechar</button>
-      </div>}
-      {deleting && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-        <div role="dialog" aria-modal="true" aria-label="Excluir chatbot" className="max-w-sm space-y-4 rounded-xl bg-white p-6">
-          <h3 className="font-bold">Excluir chatbot?</h3><p className="text-sm">O cadastro será excluído. A instância na Evolution deverá ser removida no servidor.</p>
-          <div className="flex gap-2"><button className={secondary} onClick={() => setDeleting(null)}>Cancelar</button><button className="rounded-lg bg-[#A52D3C] px-4 py-2 text-white" disabled={busy} onClick={remove}>Excluir</button></div>
-        </div>
-      </div>}
+  return <div className="space-y-5">
+    <div className="rounded-2xl border border-[#D8E2E0] bg-[#F1FAF8] p-5">
+      <div className="flex items-center gap-3"><span className="rounded-xl bg-[#D3EFEB] p-3 text-[#28736D]"><Bot size={22}/></span>
+        <div><h3 className="font-bold">Atendimento pelo WhatsApp</h3><p className="text-sm text-[#52686D]">Um chatbot e um número por conta.</p></div></div>
+    </div>
+    {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {notice && <p role="status" className="rounded-lg bg-[#E3F4F2] p-3 text-sm text-[#28736D]">{notice}</p>}
+    <section className="space-y-3 rounded-xl border border-[#D8E2E0] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="flex items-center gap-2 font-semibold"><MessageCircle size={18}/> Conexão WhatsApp</h3>
+          <p className="mt-1 text-sm text-[#52686D]">{connection === 'open' ? 'Conectado' : 'Aguardando vinculação'}</p></div>
+        <button className={button} disabled={!bot || busy} onClick={connect}><QrCode size={16} className="mr-1 inline"/>{connection === 'open' ? 'Gerar novo QR' : 'Vincular WhatsApp'}</button>
+      </div>
+      {pairing && <div className="space-y-2"><p className="text-sm">No celular, abra WhatsApp → Dispositivos conectados e leia o código.</p>
+        {qr && <img src={qr} alt="QR Code do WhatsApp" className="h-56 w-56"/>}
+        <button className="text-sm font-medium text-[#28736D]" onClick={connect} disabled={busy}>Atualizar QR Code</button>
+        <button className="ml-4 text-sm" onClick={() => { setPairing(false); setQr(''); }}>Fechar</button></div>}
     </section>
-  );
+    <form onSubmit={save} className="space-y-4 rounded-xl border border-[#D8E2E0] bg-white p-5">
+      <h3 className="font-semibold">Configuração do atendimento</h3>
+      <label className="block space-y-1 text-sm">Nome<input className={field} required maxLength={120} value={form.name} onChange={e => change('name', e.target.value)}/></label>
+      <label className="block space-y-1 text-sm">Boas-vindas<textarea className={field} maxLength={2000} value={form.welcome_message} onChange={e => change('welcome_message', e.target.value)}/></label>
+      <label className="block space-y-1 text-sm">Instruções<textarea className={field} rows={5} maxLength={8000} value={form.instructions} onChange={e => change('instructions', e.target.value)} placeholder="Horários, políticas e orientações da loja"/></label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => change('is_active', e.target.checked)}/> Responder automaticamente</label>
+      <button className={button} disabled={busy}>Salvar configuração</button>
+    </form>
+  </div>;
 }

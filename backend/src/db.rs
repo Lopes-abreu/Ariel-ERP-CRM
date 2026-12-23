@@ -28,8 +28,8 @@ pub fn init_db(path: &str) -> Result<DbPool> {
             webhook_url TEXT,
             welcome_message TEXT,
             instructions TEXT NOT NULL DEFAULT '',
-            model_provider TEXT DEFAULT 'nvidia',
-            model_name TEXT DEFAULT 'meta/llama-3.1-70b-instruct',
+            model_provider TEXT DEFAULT 'openai',
+            model_name TEXT DEFAULT 'gpt-6-luna',
             api_key_encrypted TEXT,
             is_active INTEGER DEFAULT 0,
             created_at TEXT DEFAULT (datetime('now')),
@@ -85,6 +85,26 @@ pub fn init_db(path: &str) -> Result<DbPool> {
             PRIMARY KEY (bot_id, message_id),
             FOREIGN KEY (bot_id) REFERENCES bots(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS whatsapp_replies (
+            bot_id INTEGER NOT NULL,
+            message_id TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (bot_id, message_id),
+            FOREIGN KEY (bot_id) REFERENCES bots(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS stock_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+            product_name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            unit_cents INTEGER NOT NULL CHECK(unit_cents >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_movements_user_date ON stock_movements(user_id, created_at);
         ",
     )?;
     let has_whatsapp = {
